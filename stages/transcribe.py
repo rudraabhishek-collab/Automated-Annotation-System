@@ -116,6 +116,18 @@ def transcribe_audio(
         return TranscriptResult.model_validate(data)
 
     from faster_whisper import WhisperModel
+    import av
+    import inspect
+
+    # Guard against older PyAV (<12) builds that lack the `metadata_errors` kwarg used by faster-whisper
+    if "metadata_errors" not in inspect.signature(av.open).parameters:
+        _orig_av_open = av.open
+
+        def _compat_av_open(*args, **kwargs):
+            kwargs.pop("metadata_errors", None)
+            return _orig_av_open(*args, **kwargs)
+
+        av.open = _compat_av_open
 
     exact_duration = get_audio_duration(audio_file)
     whisper_dir = cache_root / "whisper"
